@@ -81,29 +81,24 @@
         <p class="description">현재 위치 기준 목적지별 예상 이동시간</p>
     
         <div class="location">
-            <strong>현재 출발 위치</strong>
-            <p id="currentLocation">아직 위치를 불러오지 않았습니다.</p>
-            <button onclick="getLocation()">현재 위치 확인</button>
-        </div>
-    
-        <h3>목적지별 예상 소요시간</h3>
-    
-        <button id="routeBtn" onclick="getTmapRoutes()">
-            14개 지역 이동시간 조회
-        </button>
-    
-        <p id="apiStatus">조회 버튼을 누르면 현재 위치에서 목적지까지의 시간을 계산합니다.</p>
-    
-        <div id="results"></div>
-    
-    </div>
+    <strong>현재 출발 위치</strong>
+    <p id="currentLocation">아직 위치를 확인하지 않았습니다.</p>
+</div>
+
+<h3>목적지별 예상 소요시간</h3>
+
+<button id="routeBtn" onclick="getTmapRoutes()">
+    현재 위치에서 14개 지역 조회
+</button>
+
+<p id="apiStatus">조회 버튼을 누르면 현재 위치와 목적지별 이동시간을 확인합니다.</p>
+
+<div id="results"></div>
     
 
 
 
 <script>
-    // 1. TMAP 앱키
-    const TMAP_APP_KEY = "l99xvqLx4c7aRaRAxJjl64ytpseSDEuManFvEMWr";
 
     // 2. 목적지 목록 및 좌표
     // 좌표 순서는 위도(lat), 경도(lon)
@@ -117,7 +112,7 @@
         { area: "광산구", name: "수완", lat: 35.1906093, lon: 126.8288658 },
         { area: "광산구", name: "첨단", lat: 35.2177506, lon: 126.8474911 },
         { area: "서구", name: "치평", lat: 35.1545120, lon: 126.8517826 },
-        { area: "서구", name: "쌍촌", lat: 35.1516699, lon: 126.8695925 },
+        { area: "서구", name: "쌍촌(상무)", lat: 35.1516699, lon: 126.8695925 },
         { area: "남구", name: "진월", lat: 35.1177976, lon: 126.8994991 },
         { area: "북구", name: "용봉", lat: 35.1874834, lon: 126.9013658 },
 
@@ -184,7 +179,7 @@
             try {
                 const originLat = position.coords.latitude;
                 const originLon = position.coords.longitude;
-
+                updateCurrentAddress(originLat, originLon);
                 status.textContent = "TMAP에 경로 요청 중...";
 
                 const requestData = {
@@ -203,11 +198,10 @@
                 console.log("TMAP 요청 데이터:", requestData);
 
                 const response = await fetch(
-                    "https://apis.openapi.sk.com/tmap/matrix?version=1",
+                    "https://daeritmap.dydrhf123456.workers.dev/matrix",
                     {
                         method: "POST",
                         headers: {
-                            "appKey": TMAP_APP_KEY,
                             "Content-Type": "application/json",
                             "Accept": "application/json"
                         },
@@ -285,9 +279,52 @@ timeElement.textContent = timeText + " · " + km + "km";
         }
     );
 }
+    async function updateCurrentAddress(lat, lon) {
+    const locationElement = document.getElementById("currentLocation");
 
+    locationElement.textContent = "주소 확인 중...";
+
+    try {
+        const params = new URLSearchParams({
+            version: "1",
+            lat: String(lat),
+            lon: String(lon),
+            coordType: "WGS84GEO",
+            addressType: "A02"
+        });
+
+        const response = await fetch(
+            "https://daeritmap.dydrhf123456.workers.dev/reversegeocoding?" + params,
+            {
+                method: "GET",
+                headers: {
+                    "Accept": "application/json"
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(JSON.stringify(data));
+        }
+
+        const address = data.addressInfo?.fullAddress;
+
+        if (!address) {
+            throw new Error("주소 정보가 없습니다.");
+        }
+
+        locationElement.textContent = address;
+
+    } catch (error) {
+        console.error("주소 변환 오류:", error);
+        locationElement.textContent = "주소 확인 실패";
+    }
+}
     // 6. 페이지가 열리면 목적지 목록 표시
     renderDestinations();
+    
 </script>
 
 
