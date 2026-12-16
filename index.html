@@ -87,6 +87,15 @@
 
 <h3>목적지별 예상 소요시간</h3>
 
+<div id="turnstile-container">
+    <p>접속 인증 중입니다...</p>
+    <div
+        class="cf-turnstile"
+        data-sitekey="0x4AAAAAAGykWt8IV4p9_EVS"
+        data-callback="onTurnstileSuccess"
+        data-error-callback="onTurnstileError">
+    </div>
+</div>
 <button id="routeBtn" onclick="getTmapRoutes()">
     현재 위치에서 14개 지역 조회
 </button>
@@ -99,6 +108,89 @@
 
 
 <script>
+const WORKER_URL = "https://daeritmap.dydrhf123456.workers.dev";
+
+function getSessionToken() {
+    const saved = sessionStorage.getItem("daeriSession");
+
+    if (!saved) return null;
+
+    try {
+        const session = JSON.parse(saved);
+
+        if (Date.now() >= session.expiresAt) {
+            sessionStorage.removeItem("daeriSession");
+            return null;
+        }
+
+        return session.token;
+    } catch {
+        sessionStorage.removeItem("daeriSession");
+        return null;
+    }
+}
+
+// Turnstile 인증 성공 시 Cloudflare Worker에 검증 요청
+async function onTurnstileSuccess(turnstileToken) {
+    const status = document.getElementById("apiStatus");
+
+    status.textContent = "접속 인증 확인 중...";
+
+    try {
+        const response = await fetch(`${WORKER_URL}/verify`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                token: turnstileToken
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "인증에 실패했습니다.");
+        }
+
+        sessionStorage.setItem("daeriSession", JSON.stringify({
+            token: data.sessionToken,
+            expiresAt: data.expiresAt
+        }));
+
+        document.getElementById("turnstile-container").style.display = "none";
+        document.getElementById("routeBtn").disabled = false;
+
+        status.textContent = "접속 인증 완료. 이동시간을 조회할 수 있습니다.";
+
+    } catch (error) {
+        console.error("Turnstile 인증 오류:", error);
+        status.textContent = "인증에 실패했습니다. 페이지를 새로고침해 주세요.";
+    }
+}
+
+function onTurnstileError() {
+    document.getElementById("apiStatus").textContent =
+        "인증 과정에서 오류가 발생했습니다. 페이지를 새로고침해 주세요.";
+}
+
+// 페이지를 열었을 때 기존 세션이 유효하면 재인증 생략
+function initializeAuth() {
+    const savedToken = getSessionToken();
+
+    if (savedToken) {
+        document.getElementById("turnstile-container").style.display = "none";
+        document.getElementById("routeBtn").disabled = false;
+        document.getElementById("apiStatus").textContent =
+            "접속 인증 완료. 이동시간을 조회할 수 있습니다.";
+    } else {
+        document.getElementById("routeBtn").disabled = true;
+        document.getElementById("apiStatus").textContent =
+            "먼저 접속 인증을 완료해 주세요.";
+    }
+}
+
+initializeAuth();
 
     // 2. 목적지 목록 및 좌표
     // 좌표 순서는 위도(lat), 경도(lon)
@@ -203,7 +295,8 @@
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
-                            "Accept": "application/json"
+                            "Accept": "application/json",
+                            "Authorization": `Bearer ${getSessionToken()}`
                         },
                         body: JSON.stringify(requestData)
                     }
@@ -298,7 +391,8 @@ timeElement.textContent = timeText + " · " + km + "km";
             {
                 method: "GET",
                 headers: {
-                    "Accept": "application/json"
+                    "Accept": "application/json",
+                    "Authorization": `Bearer ${getSessionToken()}`
                 }
             }
         );
@@ -327,6 +421,6 @@ timeElement.textContent = timeText + " · " + km + "km";
     
 </script>
 
-
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </body>
 </html>
