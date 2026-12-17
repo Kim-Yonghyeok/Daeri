@@ -213,20 +213,31 @@ initializeAuth();
         { area: "화순", name: "도곡면사무소", lat: 34.9968665, lon: 126.9142377 }
     ];
 
-    // 3. 목적지 목록을 화면에 표시
-    function renderDestinations() {
-        const results = document.getElementById("results");
+    
+// 3. 목적지 목록을 화면에 표시
+function renderDestinations() {
+    const results = document.getElementById("results");
 
-        results.innerHTML = destinations.map(destination => `
-            <div class="destination">
-                <div>
-                    <span>${destination.name}</span>
-                    <div class="description">${destination.area}</div>
-                </div>
-                <div class="time">--분</div>
+    results.innerHTML = destinations.map(destination => `
+        <div class="destination">
+            <div>
+                <span
+                    style="cursor:pointer; color:#2563eb; text-decoration:underline;"
+                    onclick="openGoogleMap(${destination.lat}, ${destination.lon})"
+                >${destination.name}</span>
+                <div class="description">${destination.area}</div>
             </div>
-        `).join("");
-    }
+            <div class="time">--분</div>
+        </div>
+    `).join("");
+}
+
+// 목적지 좌표로 Google 지도 열기
+function openGoogleMap(lat, lon) {
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}&zoom=10`;
+    window.open(mapUrl, "_blank");
+}
+
 
     // 4. 현재 위치 확인
     function getLocation() {
