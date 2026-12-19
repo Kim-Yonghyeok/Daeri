@@ -279,6 +279,11 @@ function renderDestinations() {
             try {
                 const originLat = position.coords.latitude;
                 const originLon = position.coords.longitude;
+                sessionStorage.setItem("lastGPS", JSON.stringify({
+                lat: originLat,
+                lon: originLon,
+                time: Date.now()
+                }));
                 updateCurrentAddress(originLat, originLon);
                 status.textContent = "TMAP에 경로 요청 중...";
 
@@ -427,34 +432,68 @@ timeElement.textContent = timeText + " · " + km + "km";
     // 6. 페이지가 열리면 목적지 목록 표시
     renderDestinations();
     // 목적지 클릭 시 TMAP 경로 지도 열기
+// 목적지 클릭 시 TMAP 경로 지도 열기
 function openTmapRoute(endLat, endLon) {
-    const saved = sessionStorage.getItem("daeriSession");
+    if (!getSessionToken()) {
+        alert("인증 세션이 만료되었습니다. 페이지를 새로고침해 주세요.");
+        return;
+    }
 
-    if (!saved) {
-        alert("인증 세션이 없습니다. 페이지를 새로고침해 주세요.");
+    const savedGPS = sessionStorage.getItem("lastGPS");
+    let position = null;
+
+    if (savedGPS) {
+        try {
+            const gps = JSON.parse(savedGPS);
+
+            // GPS 측정 후 2분 이내라면 재사용
+            if (Date.now() - gps.time < 120000) {
+                position = {
+                    latitude: gps.lat,
+                    longitude: gps.lon
+                };
+            }
+        } catch (error) {
+            sessionStorage.removeItem("lastGPS");
+        }
+    }
+
+    function openMap(startLat, startLon) {
+        const url = new URL("map.html", window.location.href);
+
+        url.searchParams.set("startLat", startLat);
+        url.searchParams.set("startLon", startLon);
+        url.searchParams.set("endLat", endLat);
+        url.searchParams.set("endLon", endLon);
+
+        window.location.href = url.href;
+    }
+
+    if (position) {
+        openMap(position.latitude, position.longitude);
         return;
     }
 
     navigator.geolocation.getCurrentPosition(
-        function(position) {
-            const startLat = position.coords.latitude;
-            const startLon = position.coords.longitude;
+        function(pos) {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
 
-            const url = new URL("map.html", window.location.href);
+            sessionStorage.setItem("lastGPS", JSON.stringify({
+                lat: lat,
+                lon: lon,
+                time: Date.now()
+            }));
 
-            url.searchParams.set("startLat", startLat);
-            url.searchParams.set("startLon", startLon);
-            url.searchParams.set("endLat", endLat);
-            url.searchParams.set("endLon", endLon);
-
-            window.open(url.href, "_blank");
+            openMap(lat, lon);
         },
         function(error) {
             alert("현재 위치를 확인할 수 없습니다: " + error.message);
         },
         {
             enableHighAccuracy: true,
-            timeout: 15000
+            timeout: 15000,
+            maximumAge: 30000
         }
     );
 }
