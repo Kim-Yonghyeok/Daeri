@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TMAP 경로 지도</title>
+    <title>TMAP 경로 지도v동신참치</title>
 
     <script src="https://apis.openapi.sk.com/tmap/vectorjs?version=1&appKey=SXhrtRvQNfaJeZ2L07NJIgUf8LhsOaE64iH2t8mj"></script>
 
@@ -23,14 +23,32 @@
         #map_div {
             width: 100%;
             height: 80vh;
+            #routeHeader {
+    padding: 14px 16px;
+    background: #fff;
+    border-bottom: 1px solid #ddd;
+}
+
+#routeTitle {
+    padding: 0;
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+#routeInfo {
+    font-size: 15px;
+    color: #2563eb;
+    font-weight: bold;
+}
         }
     </style>
 </head>
 
 <body>
-    <h2>TMAP 경로 지도</h2>
-    <p id="routeInfo">좌표 확인 중...</p>
-    <div id="map_div"></div>
+    <div id="routeHeader">
+        <h2 id="routeTitle">경로 확인 중...</h2>
+        <div id="routeInfo">소요시간과 거리를 계산하고 있습니다.</div>
+    </div>
 
     <script>
     let map;
@@ -42,6 +60,8 @@
     const startLon = Number(params.get("startLon"));
     const endLat = Number(params.get("endLat"));
     const endLon = Number(params.get("endLon"));
+    const startName = params.get("startName") || "현재 위치";
+    const endName = params.get("endName") || "도착지";
 
     // 좌표가 모두 정상적으로 전달됐는지 확인
     const hasRoute =
@@ -63,8 +83,11 @@
             centerLon = (startLon + endLon) / 2;
             zoomLevel = 10;
 
-            document.getElementById("routeInfo").textContent =
-                `출발지: ${startLat}, ${startLon} / 도착지: ${endLat}, ${endLon}`;
+            document.getElementById("routeTitle").textContent =
+    `${startName} → ${endName}`;
+
+document.getElementById("routeInfo").textContent =
+    "소요시간과 거리를 계산하고 있습니다...";
         } else {
             document.getElementById("routeInfo").textContent =
                 "출발지와 도착지 좌표가 전달되지 않았습니다.";
@@ -147,6 +170,36 @@ async function getRP() {
         }
 
         console.log("TMAP 경로 응답:", routeData);
+        // TMAP 경로 응답에서 총 소요시간과 거리 추출
+const routeFeature = routeData.features?.find(feature =>
+    feature.properties &&
+    feature.properties.totalTime != null &&
+    feature.properties.totalDistance != null
+);
+
+if (routeFeature) {
+    const totalSeconds = Number(routeFeature.properties.totalTime);
+    const totalMeters = Number(routeFeature.properties.totalDistance);
+
+    const totalMinutes = Math.round(totalSeconds / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const distanceKm = (totalMeters / 1000).toFixed(1);
+
+    let timeText = "";
+
+    if (hours > 0) {
+        timeText = `${hours}시간 ${minutes}분`;
+    } else {
+        timeText = `${totalMinutes}분`;
+    }
+
+    document.getElementById("routeInfo").textContent =
+        `예상 ${timeText} · ${distanceKm}km`;
+} else {
+    document.getElementById("routeInfo").textContent =
+        "소요시간 및 거리 정보를 확인할 수 없습니다.";
+}
 
         const jsonObject = new Tmapv3.extension.GeoJSON();
         const jsonForm = jsonObject.rpTrafficRead(routeData);
