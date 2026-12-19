@@ -1,0 +1,181 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TMAP 경로 지도</title>
+
+    <script src="https://apis.openapi.sk.com/tmap/vectorjs?version=1&appKey=SXhrtRvQNfaJeZ2L07NJIgUf8LhsOaE64iH2t8mj"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: sans-serif;
+        }
+
+        h2 {
+            padding: 12px;
+            margin: 0;
+            font-size: 20px;
+        }
+
+        #map_div {
+            width: 100%;
+            height: 80vh;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>TMAP 경로 지도</h2>
+    <p id="routeInfo">좌표 확인 중...</p>
+    <div id="map_div"></div>
+
+    <script>
+    let map;
+
+    // URL에서 출발지와 도착지 좌표 가져오기
+    const params = new URLSearchParams(window.location.search);
+
+    const startLat = Number(params.get("startLat"));
+    const startLon = Number(params.get("startLon"));
+    const endLat = Number(params.get("endLat"));
+    const endLon = Number(params.get("endLon"));
+
+    // 좌표가 모두 정상적으로 전달됐는지 확인
+    const hasRoute =
+        params.has("startLat") &&
+        params.has("startLon") &&
+        params.has("endLat") &&
+        params.has("endLon") &&
+        [startLat, startLon, endLat, endLon].every(Number.isFinite);
+
+    function initTmap() {
+        
+        let centerLat = 35.0207271;
+        let centerLon = 126.7911915;
+        let zoomLevel = 13;
+        
+        if (hasRoute) {
+            // 출발지와 도착지의 중간 지점을 지도 중심으로 설정
+            centerLat = (startLat + endLat) / 2;
+            centerLon = (startLon + endLon) / 2;
+            zoomLevel = 10;
+
+            document.getElementById("routeInfo").textContent =
+                `출발지: ${startLat}, ${startLon} / 도착지: ${endLat}, ${endLon}`;
+        } else {
+            document.getElementById("routeInfo").textContent =
+                "출발지와 도착지 좌표가 전달되지 않았습니다.";
+        }
+
+        map = new Tmapv3.Map("map_div", {
+            center: new Tmapv3.LatLng(centerLat, centerLon),
+            width: "100%",
+            height: "80vh",
+            zoom: zoomLevel
+        });
+                // 출발지 마커
+        new Tmapv3.Marker({
+            position: new Tmapv3.LatLng(startLat, startLon),
+            map: map
+        });
+
+        // 도착지 마커
+        new Tmapv3.Marker({
+            position: new Tmapv3.LatLng(endLat, endLon),
+            map: map
+        
+        });
+        getRP();
+    }
+
+    // TMAP 실제 경로 요청
+    // Cloudflare Worker를 통해 TMAP 경로 요청
+// Cloudflare Worker를 통해 TMAP 경로 요청
+async function getRP() {
+    const saved = sessionStorage.getItem("daeriSession");
+
+    if (!saved) {
+        alert("인증 세션이 없습니다. 메인 페이지에서 먼저 인증해 주세요.");
+        return;
+    }
+
+    let session;
+
+    try {
+        session = JSON.parse(saved);
+    } catch {
+        sessionStorage.removeItem("daeriSession");
+        alert("인증 세션을 읽을 수 없습니다. 다시 인증해 주세요.");
+        return;
+    }
+
+    if (!session.token || Date.now() >= session.expiresAt) {
+        sessionStorage.removeItem("daeriSession");
+        alert("인증 세션이 만료되었습니다. 메인 페이지에서 다시 인증해 주세요.");
+        return;
+    }
+
+    const sessionToken = session.token;
+
+    try {
+        const response = await fetch(
+            "https://daeritmap.dydrhf123456.workers.dev/routes",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${sessionToken}`
+                },
+                body: JSON.stringify({
+                    startLat,
+                    startLon,
+                    endLat,
+                    endLon
+                })
+            }
+        );
+
+        const routeData = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                routeData.error || `HTTP 오류: ${response.status}`
+            );
+        }
+
+        console.log("TMAP 경로 응답:", routeData);
+
+        const jsonObject = new Tmapv3.extension.GeoJSON();
+        const jsonForm = jsonObject.rpTrafficRead(routeData);
+
+        const trafficColors = {
+            trafficDefaultColor: "#000000",
+            trafficType1Color: "#009900",
+            trafficType2Color: "#7A8E0A",
+            trafficType3Color: "#8E8111",
+            trafficType4Color: "#FF0000"
+        };
+
+        jsonObject.drawRouteByTraffic(map, jsonForm, trafficColors);
+
+        map.setCenter(
+            new Tmapv3.LatLng(
+                (startLat + endLat) / 2,
+                (startLon + endLon) / 2
+            )
+        );
+
+        map.setZoom(11);
+
+    } catch (error) {
+        console.error("경로 조회 실패:", error);
+        alert("경로 조회 실패: " + error.message);
+    }
+}
+    window.onload = initTmap;
+</script>
+</body>
+</html>
