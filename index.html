@@ -427,16 +427,28 @@ timeElement.textContent = timeText + " · " + km + "km";
     // 6. 페이지가 열리면 목적지 목록 표시
     renderDestinations();
     // 목적지 클릭 시 TMAP 경로 지도 열기
+// 목적지 클릭 시 TMAP 경로 지도 열기
 function openTmapRoute(endLat, endLon) {
-    const saved = sessionStorage.getItem("daeriSession");
 
-    if (!saved) {
-        alert("인증 세션이 없습니다. 페이지를 새로고침해 주세요.");
+    // 인증 세션 확인
+    if (!getSessionToken()) {
+        alert("인증 세션이 만료되었습니다. 페이지를 새로고침해 주세요.");
         return;
     }
 
+    // GPS 확인 전에 새 탭부터 열기
+    const newTab = window.open("about:blank", "_blank");
+
+    if (!newTab) {
+        alert("새 창이 차단되었습니다. 브라우저의 팝업 허용을 확인해 주세요.");
+        return;
+    }
+
+    newTab.document.write("현재 위치 확인 중...");
+
     navigator.geolocation.getCurrentPosition(
         function(position) {
+
             const startLat = position.coords.latitude;
             const startLon = position.coords.longitude;
 
@@ -447,11 +459,15 @@ function openTmapRoute(endLat, endLon) {
             url.searchParams.set("endLat", endLat);
             url.searchParams.set("endLon", endLon);
 
-            window.open(url.href, "_blank");
+            // 새 탭을 TMAP 경로 페이지로 이동
+            newTab.location.href = url.href;
         },
+
         function(error) {
+            newTab.close();
             alert("현재 위치를 확인할 수 없습니다: " + error.message);
         },
+
         {
             enableHighAccuracy: true,
             timeout: 15000
