@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TMAP 경로 지도v버티컬라다는 무겁다</title>
+    <title>TMAP 경로 지도v대상중공업</title>
 
     <script src="https://apis.openapi.sk.com/tmap/vectorjs?version=1&appKey=SXhrtRvQNfaJeZ2L07NJIgUf8LhsOaE64iH2t8mj"></script>
 
@@ -210,14 +210,12 @@ if (routeFeature) {
 
         jsonObject.drawRouteByTraffic(map, jsonForm, trafficColors);
 
-        map.setCenter(
-            new Tmapv3.LatLng(
-                (startLat + endLat) / 2,
-                (startLon + endLon) / 2
-            )
-        );
+        const bounds = new Tmapv3.LatLngBounds();
 
-        map.setZoom(11);
+bounds.extend(new Tmapv3.LatLng(startLat, startLon));
+bounds.extend(new Tmapv3.LatLng(endLat, endLon));
+
+map.fitBounds(bounds);
 
     } catch (error) {
         console.error("경로 조회 실패:", error);
